@@ -1,0 +1,202 @@
+{
+  "name": "customer_analytics_pipeline",
+  "description": "Comprehensive customer analytics pipeline using Delta Live Tables",
+  "version": "1.0.0",
+  "catalog": "main",
+  "target": "analytics",
+  "configuration": {
+    "pipelines.enableAutoOptimize": "true",
+    "pipelines.autoOptimize.optimizeWrite": "true",
+    "pipelines.autoOptimize.autoCompact": "true",
+    "pipelines.enableDeltaLiveTablesCache": "true"
+  },
+  "libraries": [
+    {
+      "notebook": {
+        "path": "/pipelines/customer_analytics_pipeline"
+      }
+    }
+  ],
+  "tables": [
+    {
+      "name": "user_orders_aggregated",
+      "type": "table",
+      "description": "Aggregated user order data with customer segmentation",
+      "location": "s3://data-lake/analytics/user_orders_aggregated",
+      "quality_rules": [
+        {
+          "name": "valid_user_id",
+          "constraint": "user_id IS NOT NULL",
+          "action": "expect"
+        },
+        {
+          "name": "valid_email",
+          "constraint": "email IS NOT NULL AND email LIKE '%@%'",
+          "action": "expect"
+        },
+        {
+          "name": "positive_order_amount",
+          "constraint": "total_amount >= 0",
+          "action": "expect"
+        },
+        {
+          "name": "valid_order_count",
+          "constraint": "total_orders > 0",
+          "action": "expect_or_drop"
+        }
+      ],
+      "dependencies": [
+        "raw.users",
+        "raw.orders"
+      ]
+    },
+    {
+      "name": "product_analytics",
+      "type": "table",
+      "description": "Product analytics and performance metrics",
+      "location": "s3://data-lake/analytics/product_analytics",
+      "quality_rules": [
+        {
+          "name": "valid_product_id",
+          "constraint": "product_id IS NOT NULL",
+          "action": "expect"
+        },
+        {
+          "name": "positive_revenue",
+          "constraint": "revenue > 0",
+          "action": "expect"
+        }
+      ],
+      "dependencies": [
+        "raw.products",
+        "raw.order_items"
+      ]
+    },
+    {
+      "name": "customer_360",
+      "type": "view",
+      "description": "360-degree customer view with all relevant data",
+      "dependencies": [
+        "user_orders_aggregated",
+        "raw.customer_preferences",
+        "raw.customer_support_tickets"
+      ]
+    },
+    {
+      "name": "data_quality_metrics",
+      "type": "table",
+      "description": "Data quality metrics and monitoring",
+      "location": "s3://data-lake/analytics/data_quality_metrics",
+      "dependencies": [
+        "user_orders_aggregated",
+        "product_analytics"
+      ]
+    },
+    {
+      "name": "real_time_events",
+      "type": "streaming_table",
+      "description": "Real-time event streaming table",
+      "location": "s3://data-lake/analytics/real_time_events",
+      "quality_rules": [
+        {
+          "name": "valid_event_id",
+          "constraint": "event_id IS NOT NULL",
+          "action": "expect"
+        },
+        {
+          "name": "valid_timestamp",
+          "constraint": "event_timestamp IS NOT NULL",
+          "action": "expect"
+        }
+      ],
+      "streaming_source": {
+        "type": "kafka",
+        "bootstrap_servers": "kafka:9092",
+        "topic": "user_events"
+      }
+    }
+  ],
+  "sources": [
+    {
+      "name": "raw",
+      "description": "Raw data sources",
+      "tables": [
+        {
+          "name": "users",
+          "description": "User information table",
+          "location": "s3://data-lake/raw/users"
+        },
+        {
+          "name": "orders",
+          "description": "Order information table", 
+          "location": "s3://data-lake/raw/orders"
+        },
+        {
+          "name": "products",
+          "description": "Product information table",
+          "location": "s3://data-lake/raw/products"
+        },
+        {
+          "name": "order_items",
+          "description": "Order items table",
+          "location": "s3://data-lake/raw/order_items"
+        },
+        {
+          "name": "customer_preferences",
+          "description": "Customer preferences table",
+          "location": "s3://data-lake/raw/customer_preferences"
+        },
+        {
+          "name": "customer_support_tickets",
+          "description": "Customer support tickets table",
+          "location": "s3://data-lake/raw/customer_support_tickets"
+        }
+      ]
+    }
+  ],
+  "quality_expectations": {
+    "user_orders_aggregated": [
+      "user_id IS NOT NULL",
+      "email IS NOT NULL AND email LIKE '%@%'",
+      "total_amount >= 0",
+      "total_orders > 0"
+    ],
+    "product_analytics": [
+      "product_id IS NOT NULL",
+      "revenue > 0"
+    ],
+    "real_time_events": [
+      "event_id IS NOT NULL",
+      "event_timestamp IS NOT NULL"
+    ]
+  },
+  "optimization_rules": [
+    {
+      "table": "user_orders_aggregated",
+      "z_order_by": ["user_id", "customer_segment"],
+      "partition_by": ["processing_date"]
+    },
+    {
+      "table": "product_analytics", 
+      "z_order_by": ["product_id"],
+      "partition_by": ["processing_date"]
+    }
+  ],
+  "monitoring": {
+    "enabled": true,
+    "alerts": [
+      {
+        "name": "data_quality_failure",
+        "condition": "quality_score < 0.95",
+        "action": "email",
+        "recipients": ["data-team@company.com"]
+      },
+      {
+        "name": "pipeline_failure",
+        "condition": "pipeline_status = 'FAILED'",
+        "action": "slack",
+        "channel": "#data-alerts"
+      }
+    ]
+  }
+}

@@ -1,0 +1,131 @@
+version: 2
+
+sources:
+  - name: raw
+    description: "Raw data from our data warehouse"
+    tables:
+      - name: users
+        description: "User information table"
+        columns:
+          - name: user_id
+            description: "Unique user identifier"
+            tests:
+              - unique
+              - not_null
+          - name: first_name
+            description: "User's first name"
+            tests:
+              - not_null
+          - name: last_name
+            description: "User's last name"
+            tests:
+              - not_null
+          - name: email
+            description: "User's email address"
+            tests:
+              - unique
+              - not_null
+          - name: registration_date
+            description: "Date when user registered"
+            tests:
+              - not_null
+
+      - name: orders
+        description: "Order information table"
+        columns:
+          - name: order_id
+            description: "Unique order identifier"
+            tests:
+              - unique
+              - not_null
+          - name: user_id
+            description: "Foreign key to users table"
+            tests:
+              - not_null
+              - relationships:
+                  to: ref('raw_users')
+                  field: user_id
+          - name: order_amount
+            description: "Total order amount"
+            tests:
+              - not_null
+          - name: order_date
+            description: "Date when order was placed"
+            tests:
+              - not_null
+          - name: order_status
+            description: "Current status of the order"
+            tests:
+              - not_null
+              - accepted_values:
+                  values: ['pending', 'completed', 'cancelled']
+
+models:
+  - name: user_orders_aggregated
+    description: "Aggregated user order data with customer segmentation"
+    columns:
+      - name: user_id
+        description: "Unique user identifier"
+        tests:
+          - unique
+          - not_null
+      - name: first_name
+        description: "User's first name"
+        tests:
+          - not_null
+      - name: last_name
+        description: "User's last name"
+        tests:
+          - not_null
+      - name: email
+        description: "User's email address"
+        tests:
+          - unique
+          - not_null
+      - name: total_orders
+        description: "Total number of orders placed by user"
+        tests:
+          - not_null
+      - name: total_amount
+        description: "Total amount spent by user"
+        tests:
+          - not_null
+      - name: avg_order_amount
+        description: "Average order amount for user"
+        tests:
+          - not_null
+      - name: last_order_date
+        description: "Date of user's most recent order"
+        tests:
+          - not_null
+      - name: customer_segment
+        description: "Customer value segment"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['high_value', 'medium_value', 'low_value']
+
+  - name: raw_orders
+    description: "Raw orders table (staging model)"
+    columns:
+      - name: order_id
+        description: "Unique order identifier"
+        tests:
+          - unique
+          - not_null
+      - name: user_id
+        description: "Foreign key to users table"
+        tests:
+          - not_null
+      - name: order_amount
+        description: "Total order amount"
+        tests:
+          - not_null
+      - name: order_date
+        description: "Date when order was placed"
+        tests:
+          - not_null
+      - name: order_status
+        description: "Current status of the order"
+        tests:
+          - not_null
